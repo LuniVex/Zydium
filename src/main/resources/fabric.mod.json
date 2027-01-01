@@ -18,5 +18,8 @@
     "minecraft": "1.21.1",
     "java": ">=21"
   },
-  "icon": "assets/asterdium/icon.png"
+  "icon": "assets/asterdium/icon.png",
+  "mixins": [
+    "zydium-terrain.mixins.json"
+  ]
 }

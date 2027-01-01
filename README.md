@@ -3,7 +3,7 @@
   <img alt="Zydium" src="brand/wordmark-light.svg" width="300">
 </picture>
 
-We're building a Vulkan renderer for Minecraft. Zydium started as Asterdium, a small rendering experiment within LuniVex, and is now a project of [Asterhelion](https://asterhelion.com/).
+We're developing Zydium to make Minecraft's rendering smoother, while continuing our Vulkan renderer experiments. Zydium started as Asterdium, a small rendering experiment within LuniVex, and is now a project of [Asterhelion](https://asterhelion.com/).
 
 We want to support more than one version of Minecraft, and we want people to be able to use Zydium without installing the LuniVex client. That means getting the renderer right first, then building the bridges to the game.
 
@@ -15,7 +15,10 @@ Zydium is still in development. There is **no downloadable release or working Mi
 - The standalone Vulkan experiment on `main` opens a window and presents a frame.
 - Our newer development branches have progressed to drawing and animating a triangle. The animated loop was tested on Windows with an RTX 3060. A textured quad is the next experiment and still needs GPU validation.
 
-None of these standalone tests demonstrate a Minecraft FPS improvement.
+- The frame-cadence profiler has been tested on Fabric 1.21.1, both with and without Sodium.
+- We are experimenting with [vanilla terrain upload pacing](docs/terrain-upload-pacing.md), disabled by default. The initial and adaptive hooks have run in-game; the cooldown refinement still needs validation.
+
+None of these tests demonstrate a Zydium FPS improvement yet.
 
 ## Trying the development build
 

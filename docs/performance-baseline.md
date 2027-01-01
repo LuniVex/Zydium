@@ -11,7 +11,7 @@ The first step is understanding the stutters people actually experience. Zydium'
 
 Metrics: number of observed and retained intervals, approximate callback cadence, mean, median, 95th and 99th percentiles, maximum, and count of intervals at least 50 ms. Percentiles use nearest-rank selection. A bounded ring holds the latest 8,192 intervals; omitted samples are disclosed. Samples are reset on pause, world changes and empty-world client ticks.
 
-These are CPU-clock intervals between world-render callbacks, not display-present timings, pure GPU duration, or proof of the cause of a stall. Reporting itself has some overhead. A renderer or mod that invokes the callback differently may change the meaning of the sample. We haven't yet validated it in game with Sodium or other loaders.
+These are CPU-clock intervals between world-render callbacks, not display-present timings, pure GPU duration, or proof of the cause of a stall. Reporting itself has some overhead. A renderer or mod that invokes the callback differently may change the meaning of the sample. Initial Windows runtime checks passed with Fabric 1.21.1 alone and with Sodium 0.8.15. Other loaders and versions remain unvalidated.
 
 ## First benchmark
 
