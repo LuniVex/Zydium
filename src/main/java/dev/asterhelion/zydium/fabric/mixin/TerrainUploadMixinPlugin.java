@@ -16,12 +16,14 @@ public final class TerrainUploadMixinPlugin implements IMixinConfigPlugin {
             "canvas", "optifabric", "indium");
     private boolean uploadEnabled;
     private boolean admissionEnabled;
+    private boolean phaseEnabled;
 
     @Override public void onLoad(String mixinPackage) {
         boolean upload = Boolean.getBoolean("zydium.terrainUploadBudget");
         boolean admission = Boolean.getBoolean("zydium.chunkAdmission")
                 || Boolean.getBoolean("zydium.chunkAdmission.observe");
-        if (!upload && !admission) return;
+        boolean phases = Boolean.getBoolean("zydium.terrainPhases");
+        if (!upload && !admission && !phases) return;
         for (String id : OTHER_RENDERERS) {
             if (FabricLoader.getInstance().isModLoaded(id)) {
                 LoggerFactory.getLogger("Zydium/TerrainUploads").info(
@@ -31,11 +33,12 @@ public final class TerrainUploadMixinPlugin implements IMixinConfigPlugin {
         }
         uploadEnabled = upload;
         admissionEnabled = admission;
+        phaseEnabled = phases;
     }
 
     @Override public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         if (mixinClassName.endsWith(".UploadQueueAccess")) return uploadEnabled || admissionEnabled;
-        if (mixinClassName.endsWith(".LevelRendererUploadMixin")) return uploadEnabled;
+        if (mixinClassName.endsWith(".LevelRendererUploadMixin")) return uploadEnabled || phaseEnabled;
         if (mixinClassName.endsWith(".ChunkAdmissionMixin")) return admissionEnabled;
         return false;
     }

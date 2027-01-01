@@ -72,8 +72,16 @@ tasks.register('runChunkAdmissionTests', JavaExec) {
     mainClass = 'dev.asterhelion.zydium.performance.ChunkAdmissionPolicySelfTest'
 }
 
+tasks.register('runTerrainPhaseStatsTests', JavaExec) {
+    group = 'verification'
+    description = 'Run deterministic terrain phase timing tests.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.asterhelion.zydium.performance.TerrainPhaseStatsSelfTest'
+}
+
 tasks.named('check') {
-    dependsOn tasks.named('runMesherTests'), tasks.named('runFrameIntervalTests'), tasks.named('runTerrainUploadBudgetTests'), tasks.named('runChunkAdmissionTests')
+    dependsOn tasks.named('runMesherTests'), tasks.named('runFrameIntervalTests'), tasks.named('runTerrainUploadBudgetTests'), tasks.named('runChunkAdmissionTests'), tasks.named('runTerrainPhaseStatsTests')
 }
 
 // Package the license terms and third-party notices with binary and source JARs.
