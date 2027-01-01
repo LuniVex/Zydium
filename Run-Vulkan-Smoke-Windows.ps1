@@ -7,7 +7,7 @@ if (!(Test-Path -LiteralPath $gradle)) {
 }
 
 $smokeProject = Join-Path $PSScriptRoot 'VulkanSmoke'
-Write-Host 'Starting Asterdium 0.0.2 standalone Vulkan window...'
+Write-Host 'Starting Zydium 0.0.2 standalone Vulkan window...'
 Write-Host 'This is NOT Minecraft and will not modify any Fabric instance.'
 Write-Host 'Close the test window or press Escape to exit.'
 
@@ -16,4 +16,4 @@ if ($LASTEXITCODE -ne 0) {
     throw "Vulkan smoke test exited with code $LASTEXITCODE"
 }
 
-Write-Host 'Asterdium Vulkan smoke test closed successfully.'
+Write-Host 'Zydium Vulkan smoke test closed successfully.'

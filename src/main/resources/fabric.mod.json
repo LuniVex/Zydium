@@ -2,16 +2,21 @@
   "schemaVersion": 1,
   "id": "asterdium",
   "version": "${version}",
-  "name": "Asterdium",
-  "description": "Experimental LuniVex Vulkan rendering research. OpenGL remains the active Minecraft renderer.",
-  "authors": ["LuniVex"],
+  "name": "Zydium",
+  "description": "An experimental Vulkan renderer project for Minecraft. This development build leaves OpenGL active.",
+  "authors": [
+    "LuniVex"
+  ],
   "environment": "client",
   "entrypoints": {
-    "client": ["dev.lunivex.asterdium.AsterdiumClient"]
+    "client": [
+      "dev.lunivex.asterdium.AsterdiumClient"
+    ]
   },
   "depends": {
     "fabricloader": ">=0.16.0",
     "minecraft": "1.21.1",
     "java": ">=21"
-  }
+  },
+  "icon": "assets/asterdium/icon.png"
 }

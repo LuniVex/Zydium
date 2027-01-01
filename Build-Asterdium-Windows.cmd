@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title Asterdium - Minecraft 1.21.1 development build
+title Zydium - Minecraft 1.21.1 development build
 
 where java >nul 2>nul
 if errorlevel 1 (
@@ -11,7 +11,7 @@ if errorlevel 1 (
 
 echo.
 echo ===============================================
-echo  Asterdium 0.0.1 - Vulkan renderer research
+echo  Zydium 0.0.1 - Vulkan renderer research
 echo  Minecraft 1.21.1 / Fabric / Java 21
 echo ===============================================
 echo.

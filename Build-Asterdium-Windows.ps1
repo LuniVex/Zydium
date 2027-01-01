@@ -29,8 +29,8 @@ if (!(Test-Path $gradleExecutable)) {
     throw "Gradle installation did not create $gradleExecutable"
 }
 
-Write-Host 'Running CPU mesher tests and creating Asterdium development JAR...'
+Write-Host 'Running CPU mesher tests and creating Zydium development JAR...'
 & $gradleExecutable --no-daemon --console plain build
 if ($LASTEXITCODE -ne 0) { throw "Gradle failed (exit code $LASTEXITCODE)." }
 
-Write-Host 'Asterdium development build completed.'
+Write-Host 'Zydium development build completed.'
