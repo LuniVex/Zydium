@@ -6,7 +6,7 @@ The long-term goal is an independent Vulkan renderer for Minecraft Java Edition.
 
 Mojang has introduced a native Vulkan backend in recent versions. Zydium should investigate frame pacing and modpack compatibility as its own measurable value, not assume a Vulkan replacement is inherently faster. Start with a low-overhead, opt-in measurement core; test safely alongside existing mods; only then prototype improvements based on the observed bottleneck. Standalone Vulkan experiments remain a separate research track.
 
-See [performance baseline](performance-baseline.md).
+See [performance baseline](performance-baseline.md) and [experimental vanilla terrain upload pacing](terrain-upload-pacing.md). Sodium coexistence is confirmed for the opt-in profiler only; its own scheduler is left untouched.
 
 ## 1. Make the renderer work
 
