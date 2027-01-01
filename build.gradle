@@ -54,13 +54,13 @@ tasks.named('check') {
 
 // Package the license terms and third-party notices with binary and source JARs.
 tasks.named('jar') {
-    from('LICENSE', 'COPYING', 'THIRD_PARTY_NOTICES.md', 'licenses/LWJGL-BSD-3-Clause.txt', 'brand/OFL-Manrope.txt') {
+    from(project.files('LICENSE', 'COPYING', 'THIRD_PARTY_NOTICES.md', 'licenses/LWJGL-BSD-3-Clause.txt', 'brand/OFL-Manrope.txt')) {
         into 'META-INF/zydium'
     }
 }
 
 tasks.named('sourcesJar') {
-    from('LICENSE', 'COPYING', 'THIRD_PARTY_NOTICES.md', 'licenses/LWJGL-BSD-3-Clause.txt', 'brand/OFL-Manrope.txt') {
+    from(project.files('LICENSE', 'COPYING', 'THIRD_PARTY_NOTICES.md', 'licenses/LWJGL-BSD-3-Clause.txt', 'brand/OFL-Manrope.txt')) {
         into 'META-INF/zydium'
     }
 }
