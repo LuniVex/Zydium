@@ -1,5 +1,6 @@
 package dev.lunivex.asterdium;
 
+import dev.asterhelion.zydium.fabric.FabricFrameProfiler;
 import dev.lunivex.asterdium.vulkan.VulkanProbe;
 import net.fabricmc.api.ClientModInitializer;
 import org.slf4j.Logger;
@@ -14,6 +15,8 @@ public final class AsterdiumClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        if (Boolean.getBoolean("zydium.profile")) FabricFrameProfiler.register();
+
         LOG.info("Asterdium {} loaded; Minecraft remains on its OpenGL renderer.", "0.0.1-dev");
 
         if (!Boolean.getBoolean("asterdium.probe")) {
