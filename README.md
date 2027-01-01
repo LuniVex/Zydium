@@ -16,7 +16,8 @@ Zydium is still in development. There is **no downloadable release or working Mi
 - Our newer development branches have progressed to drawing and animating a triangle. The animated loop was tested on Windows with an RTX 3060. A textured quad is the next experiment and still needs GPU validation.
 
 - The frame-cadence profiler has been tested on Fabric 1.21.1, both with and without Sodium.
-- We are experimenting with [vanilla terrain upload pacing](docs/terrain-upload-pacing.md), disabled by default. The initial and adaptive hooks have run in-game; the cooldown refinement still needs validation.
+- We are experimenting with [vanilla terrain upload pacing](docs/terrain-upload-pacing.md), disabled by default. The initial, adaptive and cooldown hooks have run in-game.
+- We are also experimenting with [producer-side chunk admission](docs/chunk-workload.md), disabled by default and not yet tested in-game.
 
 None of these tests demonstrate a Zydium FPS improvement yet.
 
