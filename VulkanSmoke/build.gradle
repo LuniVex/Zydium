@@ -34,3 +34,10 @@ tasks.named('run', JavaExec) {
     // This is a native LWJGL allocation stack size in KiB, not Java -Xss.
     systemProperty 'org.lwjgl.system.stackSize', '1024'
 }
+
+// The standalone experiment shares the repository license and notices.
+tasks.named('jar') {
+    from(project.files('../LICENSE', '../COPYING', '../THIRD_PARTY_NOTICES.md', '../licenses/LWJGL-BSD-3-Clause.txt', '../brand/OFL-Manrope.txt')) {
+        into 'META-INF/zydium'
+    }
+}

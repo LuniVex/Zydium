@@ -3,6 +3,7 @@ name: Zydium development checks
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -22,6 +23,19 @@ jobs:
           gradle-version: '8.10.2'
       - name: Build configured Fabric target and run mesher checks
         run: gradle --no-daemon --console=plain build
+      - name: Verify license documents in development JARs
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, zipfile
+          required = {'LICENSE', 'COPYING', 'THIRD_PARTY_NOTICES.md', 'LWJGL-BSD-3-Clause.txt', 'OFL-Manrope.txt'}
+          for path in ('build/libs/zydium-0.0.1-dev.jar', 'build/libs/zydium-0.0.1-dev-sources.jar'):
+              with zipfile.ZipFile(path) as jar:
+                  assert all('META-INF/zydium/' + name in jar.namelist() for name in required), path
+                  assert jar.read('META-INF/zydium/LICENSE') == pathlib.Path('LICENSE').read_bytes(), path
+                  assert jar.read('META-INF/zydium/COPYING') == pathlib.Path('COPYING').read_bytes(), path
+                  if not path.endswith('-sources.jar'):
+                      assert json.loads(jar.read('fabric.mod.json'))['license'] == 'LGPL-3.0-only'
+          PY
   standalone-vulkan:
     runs-on: ubuntu-latest
     steps:
@@ -34,4 +48,4 @@ jobs:
         with:
           gradle-version: '8.10.2'
       - name: Compile standalone Vulkan experiment (no GPU execution)
-        run: gradle --no-daemon --console=plain --project-dir VulkanSmoke classes
+        run: gradle --no-daemon --console=plain --project-dir VulkanSmoke jar
