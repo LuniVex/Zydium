@@ -18,5 +18,10 @@
     "minecraft": "1.21.1",
     "java": ">=21"
   },
-  "icon": "assets/asterdium/icon.png"
+  "icon": "assets/asterdium/icon.png",
+  "license": "LGPL-3.0-only",
+  "contact": {
+    "sources": "https://github.com/LuniVex/Zydium",
+    "issues": "https://github.com/LuniVex/Zydium/issues"
+  }
 }
