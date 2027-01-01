@@ -2,6 +2,12 @@
 
 The long-term goal is an independent Vulkan renderer for Minecraft Java Edition. The public development history is a record of experiments, not a promise of performance.
 
+## Performance direction
+
+Mojang has introduced a native Vulkan backend in recent versions. Zydium should investigate frame pacing and modpack compatibility as its own measurable value, not assume a Vulkan replacement is inherently faster. Start with a low-overhead, opt-in measurement core; test safely alongside existing mods; only then prototype improvements based on the observed bottleneck. Standalone Vulkan experiments remain a separate research track.
+
+See [performance baseline](performance-baseline.md).
+
 ## 1. Make the renderer work
 
 - Finish the standalone textured geometry experiment and confirm output on physical GPUs.

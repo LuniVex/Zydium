@@ -48,6 +48,14 @@ tasks.register('runMesherTests', JavaExec) {
     mainClass = 'dev.lunivex.asterdium.mesh.MesherSelfTest'
 }
 
+tasks.register('runFrameIntervalTests', JavaExec) {
+    group = 'verification'
+    description = 'Run deterministic world-render interval sampler tests.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.asterhelion.zydium.performance.FrameIntervalsSelfTest'
+}
+
 tasks.named('check') {
-    dependsOn tasks.named('runMesherTests')
+    dependsOn tasks.named('runMesherTests'), tasks.named('runFrameIntervalTests')
 }
