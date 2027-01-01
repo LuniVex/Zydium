@@ -39,4 +39,4 @@ Play normally and inspect terrain appearance, block edits, teleporting, changing
 
 ## Next steps
 
-Validate the hook and investigate actual mesh buffer sizes/lifetimes before designing byte-based pressure control, priority lanes or alternate renderer adapters. Avoid reordering or discarding queued uploads. The deterministic unit tests establish policy limits, bounded sampling and the modeled preservation of deferred candidates; the game integration still needs runtime validation.
+Validate the hook and investigate actual mesh buffer sizes/lifetimes before designing byte-based pressure control, priority lanes or alternate renderer adapters. Avoid reordering or discarding queued uploads. The deterministic unit tests establish policy limits, bounded sampling and the modeled preservation of deferred candidates; the first runtime log confirmed the hook ran for approximately six minutes and the game saved and exited normally. Visual correctness and comparative performance still require feedback.

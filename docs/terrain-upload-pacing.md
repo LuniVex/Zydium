@@ -41,3 +41,19 @@ Changing upload timing can delay visible terrain and retain compiled buffers lon
 ## Producer-side scheduling
 
 The vanilla 1.21.1 renderer already selects work for visible dirty sections and, depending on the chunk-update policy, compiles some nearby or player-edited work synchronously. Its dispatcher also distinguishes high- and low-priority compilation. The upload queue stores runnable GPU work, not enough metadata to safely reprioritize individual chunks. Future priority experiments should operate at a producer-side scheduling boundary, with cancellation and buffer lifetimes preserved. No upload reordering is introduced here.
+
+## Job-cost diagnostics and predictive yielding (next experiment)
+
+A longer exploratory admission-control test processed 109,654 budget-admitted upload jobs without a safety drain; the longest measured budgeted pass was 69.59 ms during render-distance changes. This is not a controlled comparison. We still need to distinguish a single expensive upload iteration from several smaller jobs near the budget boundary.
+
+Every budgeted pass now reports the largest observed job iteration and whether the pass exceeded its tier's time budget. A job iteration is the render-thread wall-clock interval between completion checks, including dequeue/loop overhead and possible stalls. It is not a direct GPU execution-time measurement. Recovery drains retain the original behavior and separate metrics, and are excluded from the per-job statistics.
+
+For an opt-in comparison, use the same flags as the admission-control test and add:
+
+```
+-Dzydium.profile=true -Dzydium.terrainUploadBudget=true -Dzydium.chunkAdmission=true -Dzydium.terrainUpload.predictive=true
+```
+
+The cost estimate rises immediately with an expensive iteration, capped at 2 ms, and decays by one-quarter of the difference on cheaper iterations. Once at least one job has completed, if the predicted next cost exceeds the remaining budget and the queue still has work, the pass yields rather than admitting another job. The prediction is reset after a gap of at least one second between upload passes. The first job always runs, and the 1500 ms safety drain remains available. No queue cancellation, reordering or renderer integration is introduced. There is no guarantee about the next job's cost; longer individual uploads and total frame stalls remain possible. Early yields can also increase terrain delay or backlog. Use this flag only for development testing.
+
+Look for `max-job-iteration`, `over-budget-passes`, and `prediction-yields`. Without the predictive flag the normal scheduling behavior is retained and the first two metrics are still reported. Verify that terrain loads and updates correctly; remove only the predictive flag if responsiveness suffers. Do not claim a performance improvement from a functional test alone.

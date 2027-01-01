@@ -17,9 +17,9 @@ Zydium is still in development. There is **no downloadable release or working Mi
 
 - The frame-cadence profiler has been tested on Fabric 1.21.1, both with and without Sodium.
 - We are experimenting with [vanilla terrain upload pacing](docs/terrain-upload-pacing.md), disabled by default. The initial, adaptive and cooldown hooks have run in-game.
-- We are also experimenting with [producer-side chunk admission](docs/chunk-workload.md), disabled by default and not yet tested in-game.
+- We are also experimenting with [producer-side chunk admission](docs/chunk-workload.md), disabled by default. An exploratory Windows run verified the hook executed without crashes or emergency drains. Visual correctness and comparative performance still need testing.
 
-None of these tests demonstrate a Zydium FPS improvement yet.
+We are now testing individual upload-iteration timing and opt-in predictive yielding. None of these tests demonstrate a Zydium FPS improvement yet.
 
 ## Trying the development build
 
@@ -37,4 +37,9 @@ For now, the only configured Minecraft development target is Fabric 1.21.1. No o
 
 The original development branches and technical history are still here. Some internal identifiers and older test instructions use the Asterdium name while we reconcile those branches. They'll be migrated separately from the branding update.
 
-Source is visible for development. A distribution license and dependency notices will be settled before a public mod release.
+## License
+Zydium's original software is licensed under the GNU Lesser General Public License, version 3 only (LGPL-3.0-only). See [LICENSE](LICENSE) and [COPYING](COPYING) for the complete terms. This applies to our original code, build scripts and tests; separate third-party components keep their own licenses.
+
+The project logos and wordmarks remain separate identity assets. See [branding](brand/README.md) and [third-party notices](THIRD_PARTY_NOTICES.md). Open-source licensing does not imply affiliation or endorsement.
+
+The source for development builds is available in this repository. For future public distributions, we will provide the corresponding source for the exact build, together with the license texts and dependency notices.

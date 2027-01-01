@@ -75,3 +75,16 @@ tasks.register('runChunkAdmissionTests', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('runMesherTests'), tasks.named('runFrameIntervalTests'), tasks.named('runTerrainUploadBudgetTests'), tasks.named('runChunkAdmissionTests')
 }
+
+// Package the license terms and third-party notices with binary and source JARs.
+tasks.named('jar') {
+    from(project.files('LICENSE', 'COPYING', 'THIRD_PARTY_NOTICES.md', 'licenses/LWJGL-BSD-3-Clause.txt', 'brand/OFL-Manrope.txt')) {
+        into 'META-INF/zydium'
+    }
+}
+
+tasks.named('sourcesJar') {
+    from(project.files('LICENSE', 'COPYING', 'THIRD_PARTY_NOTICES.md', 'licenses/LWJGL-BSD-3-Clause.txt', 'brand/OFL-Manrope.txt')) {
+        into 'META-INF/zydium'
+    }
+}
