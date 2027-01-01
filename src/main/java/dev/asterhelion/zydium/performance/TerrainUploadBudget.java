@@ -70,26 +70,52 @@ public final class TerrainUploadBudget {
     /**
      * Pressure is the duration for which successive upload passes leave work
      * queued, not the age of any particular job. Clearing the queue resets
-     * pressure. A long pause or world change may conservatively trigger one
-     * extra original drain on the next pass.
+     * the pressure timer but not the current admission tier: retain the tier
+     * through brief gaps, then lower one step per 150 ms of healthy time.
+     * A long pause or world change may conservatively trigger one extra
+     * original drain if pending work was observed before the gap.
      */
     public static final class BacklogGuard {
         private static final long MS = 1_000_000L;
+        private static final long COOLDOWN_STEP = 150 * MS;
+        private static final Tier[] PACED_TIERS = {
+                Tier.NORMAL, Tier.ELEVATED, Tier.HIGH, Tier.MAXIMUM
+        };
         private boolean pending;
+        private boolean cooling;
         private long pendingSince;
+        private long healthySince;
+        private int currentTier;
 
         public Tier tier(long now) {
-            if (!pending) return Tier.NORMAL;
+            if (!pending) {
+                if (cooling) {
+                    long elapsed = now - healthySince;
+                    if (elapsed >= COOLDOWN_STEP) {
+                        int steps = (int) Math.min(currentTier, elapsed / COOLDOWN_STEP);
+                        currentTier -= steps;
+                        healthySince += steps * COOLDOWN_STEP;
+                        if (currentTier == 0) cooling = false;
+                    }
+                }
+                return PACED_TIERS[currentTier];
+            }
             long age = now - pendingSince;
+            int pressureTier = age >= 500 * MS ? 3 : age >= 250 * MS ? 2 : age >= 125 * MS ? 1 : 0;
+            currentTier = Math.max(currentTier, pressureTier);
             if (age >= 1_500 * MS) return Tier.RECOVERY;
-            if (age >= 500 * MS) return Tier.MAXIMUM;
-            if (age >= 250 * MS) return Tier.HIGH;
-            if (age >= 125 * MS) return Tier.ELEVATED;
-            return Tier.NORMAL;
+            return PACED_TIERS[currentTier];
         }
 
         public void observe(boolean hasPending, long now) {
-            if (hasPending && !pending) pendingSince = now;
+            if (hasPending == pending) return; // Do not restart either clock on repeated observations.
+            if (hasPending) {
+                pendingSince = now;
+                cooling = false;
+            } else {
+                healthySince = now;
+                cooling = currentTier > 0;
+            }
             pending = hasPending;
         }
     }

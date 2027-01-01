@@ -25,6 +25,11 @@ public final class TerrainUploadBudgetSelfTest {
         tierJobBudgets();
         gradualRecoverySimulation();
         backlogClockWrap();
+        cooldownSteps();
+        briefHealthyGap();
+        recoveryDoesNotRepeat();
+        cooldownClockWrap();
+        oscillatingBurstSimulation();
         System.out.println("TerrainUploadBudget: " + passed + " checks passed");
     }
 
@@ -143,7 +148,8 @@ public final class TerrainUploadBudgetSelfTest {
         require(guard.tier(2499 * MS) == TerrainUploadBudget.Tier.MAXIMUM, "not yet recovered");
         require(guard.tier(2500 * MS).requiresRecovery(), "1500 ms safety recovery");
         guard.observe(false, 2501 * MS);
-        require(guard.tier(3000 * MS) == normal, "recovery clears pending state");
+        require(guard.tier(2502 * MS) == TerrainUploadBudget.Tier.MAXIMUM, "recovery clears pressure but retains tier");
+        require(guard.tier(3000 * MS) == normal, "recovery cooldown returns to normal");
         guard.observe(true, 3000 * MS);
         require(guard.tier(3100 * MS) == normal, "new backlog starts fresh");
         passed++;
@@ -187,7 +193,7 @@ public final class TerrainUploadBudgetSelfTest {
         }
         require(submitted == 840 && completed == submitted && jobs.isEmpty(), "synthetic jobs all drained");
         require(raised > 0 && max <= 8 * MS + 400_000, "raised but bounded");
-        require(guard.tier(clock.now()) == TerrainUploadBudget.Tier.NORMAL, "returns to normal");
+        require(guard.tier(clock.now() + 450 * MS) == TerrainUploadBudget.Tier.NORMAL, "returns to normal after cooldown");
         passed++;
     }
 
@@ -196,6 +202,77 @@ public final class TerrainUploadBudgetSelfTest {
         long start = Long.MAX_VALUE - 100 * MS;
         guard.observe(true, start);
         require(guard.tier(start + 250 * MS) == TerrainUploadBudget.Tier.HIGH, "backlog wraparound");
+        passed++;
+    }
+
+    private static void cooldownSteps() {
+        var guard = new TerrainUploadBudget.BacklogGuard();
+        guard.observe(true, 0);
+        require(guard.tier(500 * MS) == TerrainUploadBudget.Tier.MAXIMUM, "raise to max");
+        guard.observe(false, 510 * MS);
+        guard.observe(false, 600 * MS);
+        require(guard.tier(659 * MS) == TerrainUploadBudget.Tier.MAXIMUM, "hold maximum");
+        require(guard.tier(660 * MS) == TerrainUploadBudget.Tier.HIGH, "one step down");
+        require(guard.tier(810 * MS) == TerrainUploadBudget.Tier.ELEVATED, "second step");
+        require(guard.tier(960 * MS) == TerrainUploadBudget.Tier.NORMAL, "finally normal");
+        require(guard.tier(20_000 * MS) == TerrainUploadBudget.Tier.NORMAL, "normal stable");
+        passed++;
+    }
+
+    private static void briefHealthyGap() {
+        var guard = new TerrainUploadBudget.BacklogGuard();
+        guard.observe(true, 0);
+        require(guard.tier(125 * MS) == TerrainUploadBudget.Tier.ELEVATED, "raise to elevated");
+        guard.observe(false, 130 * MS);
+        require(guard.tier(160 * MS) == TerrainUploadBudget.Tier.ELEVATED, "retain during gap");
+        guard.observe(true, 160 * MS);
+        require(guard.tier(200 * MS) == TerrainUploadBudget.Tier.ELEVATED, "don't fall during renewed pressure");
+        guard.observe(false, 205 * MS);
+        require(guard.tier(354 * MS) == TerrainUploadBudget.Tier.ELEVATED, "new healthy period");
+        require(guard.tier(355 * MS) == TerrainUploadBudget.Tier.NORMAL, "step down after full cooldown");
+        passed++;
+    }
+
+    private static void recoveryDoesNotRepeat() {
+        var guard = new TerrainUploadBudget.BacklogGuard();
+        guard.observe(true, 0);
+        require(guard.tier(1500 * MS).requiresRecovery(), "first safety fallback");
+        guard.observe(false, 1501 * MS);
+        require(!guard.tier(1502 * MS).requiresRecovery(), "no repeated fallback when empty");
+        guard.observe(true, 1503 * MS);
+        require(!guard.tier(3002 * MS).requiresRecovery(), "new backlog gets full grace period");
+        require(guard.tier(3003 * MS).requiresRecovery(), "safety remains available");
+        passed++;
+    }
+
+    private static void cooldownClockWrap() {
+        var guard = new TerrainUploadBudget.BacklogGuard();
+        long start = Long.MAX_VALUE - 550 * MS;
+        guard.observe(true, start);
+        require(guard.tier(start + 500 * MS) == TerrainUploadBudget.Tier.MAXIMUM, "max before wrap");
+        guard.observe(false, start + 510 * MS);
+        require(guard.tier(start + 660 * MS) == TerrainUploadBudget.Tier.HIGH, "cooldown across wrap");
+        require(guard.tier(start + 960 * MS) == TerrainUploadBudget.Tier.NORMAL, "cooldown finishes");
+        passed++;
+    }
+
+    // Repeated short gaps should not oscillate between 2 and 4 ms.
+    private static void oscillatingBurstSimulation() {
+        var guard = new TerrainUploadBudget.BacklogGuard();
+        guard.observe(true, 0);
+        require(guard.tier(125 * MS) == TerrainUploadBudget.Tier.ELEVATED, "initial burst");
+        long now = 130 * MS;
+        for (int i = 0; i < 10; i++) {
+            guard.observe(false, now);
+            now += 20 * MS;
+            require(guard.tier(now) == TerrainUploadBudget.Tier.ELEVATED, "stable during gaps");
+            guard.observe(true, now);
+            now += 50 * MS;
+            require(guard.tier(now) == TerrainUploadBudget.Tier.ELEVATED, "stable through burst");
+        }
+        guard.observe(false, now);
+        require(guard.tier(now + 149 * MS) == TerrainUploadBudget.Tier.ELEVATED, "still holding");
+        require(guard.tier(now + 150 * MS) == TerrainUploadBudget.Tier.NORMAL, "decay after sustained calm");
         passed++;
     }
 

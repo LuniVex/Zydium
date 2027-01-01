@@ -24,6 +24,8 @@ abstract class LevelRendererUploadMixin {
             new TerrainUploadBudget.BacklogGuard();
     @Unique private long zydium$recoveries;
     @Unique private long zydium$raisedPasses;
+    @Unique private long zydium$tierChanges;
+    @Unique private TerrainUploadBudget.Tier zydium$previousTier = TerrainUploadBudget.Tier.NORMAL;
     @Unique private long zydium$reportStart;
     @Unique private long zydium$completed;
     @Unique private long zydium$passes;
@@ -45,10 +47,14 @@ abstract class LevelRendererUploadMixin {
         if (!zydium$started) {
             zydium$started = true;
             zydium$reportStart = now;
-            ZYDIUM_LOG.info("Adaptive vanilla terrain upload budget active: 2/4/6/8 ms tiers; 1500 ms sustained-backlog safety drain.");
+            ZYDIUM_LOG.info("Adaptive vanilla terrain upload budget active (hysteresis): 2/4/6/8 ms tiers; 150 ms cooldown per tier; 1500 ms sustained-backlog safety drain.");
         }
         zydium$passes++;
         var tier = zydium$backlog.tier(now);
+        if (tier != zydium$previousTier) {
+            zydium$tierChanges++;
+            zydium$previousTier = tier;
+        }
         if (tier.requiresRecovery()) {
             // Let vanilla catch up if sustained deferral could retain too much
             // queued GPU-upload data or leave terrain visibly stale.
@@ -67,11 +73,11 @@ abstract class LevelRendererUploadMixin {
 
         if (now - zydium$reportStart >= 10_000_000_000L) {
             ZYDIUM_LOG.info(String.format(Locale.ROOT,
-                    "terrain upload passes=%d budgeted-jobs=%d pending-after-pass=%d raised-passes=%d recovery-drains=%d max-budgeted-pass=%.2fms max-recovery-pass=%.2fms",
+                    "terrain upload passes=%d budgeted-jobs=%d pending-after-pass=%d raised-passes=%d tier-changes=%d recovery-drains=%d max-budgeted-pass=%.2fms max-recovery-pass=%.2fms",
                     zydium$passes, zydium$completed, zydium$deferred, zydium$raisedPasses,
-                    zydium$recoveries, zydium$maxBudgetedNanos / 1_000_000.0, zydium$maxRecoveryNanos / 1_000_000.0));
+                    zydium$tierChanges, zydium$recoveries, zydium$maxBudgetedNanos / 1_000_000.0, zydium$maxRecoveryNanos / 1_000_000.0));
             zydium$reportStart = now;
-            zydium$passes = zydium$completed = zydium$deferred = zydium$raisedPasses = zydium$recoveries = 0;
+            zydium$passes = zydium$completed = zydium$deferred = zydium$raisedPasses = zydium$tierChanges = zydium$recoveries = 0;
             zydium$maxBudgetedNanos = zydium$maxRecoveryNanos = 0;
         }
     }
