@@ -22,24 +22,63 @@ public final class TerrainUploadBudget {
     }
 
     public Result drain(Queue<? extends Runnable> queue, LongSupplier clock) {
+        return drain(queue, clock, null);
+    }
+
+    /** Optional cost prediction only affects the decision to start another job. */
+    public Result drain(Queue<? extends Runnable> queue, LongSupplier clock, CostPrediction prediction) {
         Objects.requireNonNull(queue);
         Objects.requireNonNull(clock);
         long start = clock.getAsLong();
         int completed = 0;
         long elapsed = 0;
+        long maxIterationNanos = 0;
+        boolean predictedYield = false;
         while (completed < maxJobs) {
             // Always permit the first pending job, including an expensive one.
             if (completed > 0 && elapsed >= budgetNanos) break;
+            if (completed > 0 && prediction != null
+                    && prediction.estimatedNanos() > budgetNanos - elapsed
+                    && queue.peek() != null) {
+                predictedYield = true;
+                break;
+            }
             Runnable job = queue.poll();
             if (job == null) break;
             job.run();
             completed++;
-            elapsed = clock.getAsLong() - start;
+            long nextElapsed = Math.max(elapsed, clock.getAsLong() - start);
+            long iterationNanos = nextElapsed - elapsed;
+            maxIterationNanos = Math.max(maxIterationNanos, iterationNanos);
+            if (prediction != null) prediction.observe(iterationNanos);
+            elapsed = nextElapsed;
         }
-        return new Result(completed, Math.max(0, elapsed), queue.peek() != null);
+        return new Result(completed, elapsed, queue.peek() != null, maxIterationNanos,
+                elapsed > budgetNanos, predictedYield);
     }
 
-    public record Result(int completed, long elapsedNanos, boolean hasPending) { }
+    public record Result(int completed, long elapsedNanos, boolean hasPending,
+                         long maxIterationNanos, boolean overBudget, boolean predictedYield) { }
+
+    /**
+     * Per-renderer estimate of CPU wall-clock work between job completions.
+     * Bounded, fast-rising and gradually decaying. It is not a GPU-time estimate
+     * or a guarantee about the next job, and never prevents the first job.
+     */
+    public static final class CostPrediction {
+        private static final long MAX_ESTIMATE = 2_000_000L;
+        private long estimate;
+
+        public void observe(long iterationNanos) {
+            long cost = Math.max(0L, Math.min(MAX_ESTIMATE, iterationNanos));
+            if (cost >= estimate) estimate = cost;
+            else estimate -= (estimate - cost + 3L) / 4L;
+        }
+
+        public long estimatedNanos() { return estimate; }
+
+        public void reset() { estimate = 0; }
+    }
 
     /**
      * The workload can exceed a small fixed budget during exploration. Increase
@@ -62,8 +101,12 @@ public final class TerrainUploadBudget {
         public boolean requiresRecovery() { return this == RECOVERY; }
 
         public Result drain(Queue<? extends Runnable> queue, LongSupplier clock) {
+            return drain(queue, clock, null);
+        }
+
+        public Result drain(Queue<? extends Runnable> queue, LongSupplier clock, CostPrediction prediction) {
             if (budget == null) throw new IllegalStateException("Recovery requires the original renderer drain");
-            return budget.drain(queue, clock);
+            return budget.drain(queue, clock, prediction);
         }
     }
 

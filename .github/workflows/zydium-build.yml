@@ -23,10 +23,32 @@ jobs:
           gradle-version: '8.10.2'
       - name: Build configured Fabric target and run self-tests
         run: gradle --no-daemon --console=plain build
+      - name: Verify license documents in development JARs
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, zipfile
+          required = {'LICENSE', 'COPYING', 'THIRD_PARTY_NOTICES.md', 'LWJGL-BSD-3-Clause.txt', 'OFL-Manrope.txt'}
+          for path in ('build/libs/zydium-0.0.1-dev.jar', 'build/libs/zydium-0.0.1-dev-sources.jar'):
+              with zipfile.ZipFile(path) as jar:
+                  assert all('META-INF/zydium/' + name in jar.namelist() for name in required), path
+                  assert jar.read('META-INF/zydium/LICENSE') == pathlib.Path('LICENSE').read_bytes(), path
+                  assert jar.read('META-INF/zydium/COPYING') == pathlib.Path('COPYING').read_bytes(), path
+                  if not path.endswith('-sources.jar'):
+                      assert json.loads(jar.read('fabric.mod.json'))['license'] == 'LGPL-3.0-only'
+          PY
+      - name: Archive matching source from the checked-out revision
+        run: git archive --format=zip --output=zydium-corresponding-source.zip HEAD
+      - name: Save source for the development build
+        uses: actions/upload-artifact@v4
+        with:
+          name: zydium-fabric-1.21.1-predictive-pacing-source
+          path: zydium-corresponding-source.zip
+          if-no-files-found: error
+          retention-days: 7
       - name: Save development JAR (not a release)
         uses: actions/upload-artifact@v4
         with:
-          name: zydium-fabric-1.21.1-chunk-admission-dev
+          name: zydium-fabric-1.21.1-predictive-pacing-dev
           path: build/libs/zydium-0.0.1-dev.jar
           if-no-files-found: error
           retention-days: 7
@@ -42,4 +64,4 @@ jobs:
         with:
           gradle-version: '8.10.2'
       - name: Compile standalone Vulkan experiment (no GPU execution)
-        run: gradle --no-daemon --console=plain --project-dir VulkanSmoke classes
+        run: gradle --no-daemon --console=plain --project-dir VulkanSmoke jar

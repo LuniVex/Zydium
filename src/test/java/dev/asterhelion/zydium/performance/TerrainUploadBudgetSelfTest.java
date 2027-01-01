@@ -30,6 +30,11 @@ public final class TerrainUploadBudgetSelfTest {
         recoveryDoesNotRepeat();
         cooldownClockWrap();
         oscillatingBurstSimulation();
+        measureIndividualJobIterations();
+        predictiveYieldsBeforeLikelyOverrun();
+        unexpectedOversizedJobStillRuns();
+        predictionRecoversAfterSpike();
+        predictionOffPreservesBehavior();
         System.out.println("TerrainUploadBudget: " + passed + " checks passed");
     }
 
@@ -273,6 +278,72 @@ public final class TerrainUploadBudgetSelfTest {
         guard.observe(false, now);
         require(guard.tier(now + 149 * MS) == TerrainUploadBudget.Tier.ELEVATED, "still holding");
         require(guard.tier(now + 150 * MS) == TerrainUploadBudget.Tier.NORMAL, "decay after sustained calm");
+        passed++;
+    }
+
+    private static void measureIndividualJobIterations() {
+        var clock = new Clock(); Queue<Runnable> jobs = new ArrayDeque<>();
+        jobs.add(() -> clock.advance(400_000));
+        jobs.add(() -> clock.advance(3 * MS));
+        var result = new TerrainUploadBudget(2 * MS, 32).drain(jobs, clock::now);
+        require(result.completed() == 2 && result.elapsedNanos() == 3_400_000
+                && result.maxIterationNanos() == 3 * MS && result.overBudget()
+                && !result.predictedYield(), "individual iteration and overrun metrics");
+        passed++;
+    }
+
+    private static void predictiveYieldsBeforeLikelyOverrun() {
+        var clock = new Clock(); Queue<Runnable> jobs = new ArrayDeque<>();
+        var completed = new ArrayList<Integer>();
+        for (int i = 0; i < 10; i++) {
+            int id = i; jobs.add(() -> { completed.add(id); clock.advance(1_100_000); });
+        }
+        var budget = new TerrainUploadBudget(2 * MS, 32);
+        var prediction = new TerrainUploadBudget.CostPrediction();
+        var first = budget.drain(jobs, clock::now, prediction);
+        require(first.completed() == 1 && first.predictedYield() && !first.overBudget()
+                && first.hasPending(), "early yield on predictable repeated costs");
+        while (!jobs.isEmpty()) {
+            var next = budget.drain(jobs, clock::now, prediction);
+            require(next.completed() >= 1 && !next.overBudget(), "progress within modeled budget");
+        }
+        require(completed.equals(List.of(0,1,2,3,4,5,6,7,8,9)), "FIFO; no jobs lost");
+        passed++;
+    }
+
+    private static void unexpectedOversizedJobStillRuns() {
+        var clock = new Clock(); Queue<Runnable> jobs = new ArrayDeque<>();
+        jobs.add(() -> clock.advance(70 * MS)); jobs.add(() -> {});
+        var prediction = new TerrainUploadBudget.CostPrediction();
+        prediction.observe(10);
+        var budget = new TerrainUploadBudget(2 * MS, 32);
+        var first = budget.drain(jobs, clock::now, prediction);
+        require(first.completed() == 1 && first.overBudget() && first.maxIterationNanos() == 70 * MS,
+                "unexpected indivisible job remains a possible spike");
+        require(prediction.estimatedNanos() == 2 * MS, "bounded estimate");
+        require(budget.drain(jobs, clock::now, prediction).completed() == 1 && jobs.isEmpty(),
+                "first job always admitted even after spike");
+        passed++;
+    }
+
+    private static void predictionRecoversAfterSpike() {
+        var prediction = new TerrainUploadBudget.CostPrediction();
+        prediction.observe(2 * MS);
+        for (int i = 0; i < 50; i++) prediction.observe(0);
+        require(prediction.estimatedNanos() == 0, "prediction decays to zero for cheap jobs");
+        prediction.observe(500_000);
+        require(prediction.estimatedNanos() == 500_000, "fast attack");
+        prediction.reset();
+        require(prediction.estimatedNanos() == 0, "reset after long gap");
+        passed++;
+    }
+
+    private static void predictionOffPreservesBehavior() {
+        var clock = new Clock(); Queue<Runnable> jobs = new ArrayDeque<>();
+        for (int i = 0; i < 10; i++) jobs.add(() -> clock.advance(1_100_000));
+        var result = TerrainUploadBudget.Tier.NORMAL.drain(jobs, clock::now);
+        require(result.completed() == 2 && result.overBudget() && !result.predictedYield(),
+                "prediction remains opt-in");
         passed++;
     }
 
