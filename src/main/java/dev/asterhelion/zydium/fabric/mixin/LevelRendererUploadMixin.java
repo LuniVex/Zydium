@@ -20,15 +20,16 @@ import java.util.Locale;
 @Mixin(LevelRenderer.class)
 abstract class LevelRendererUploadMixin {
     @Unique private static final Logger ZYDIUM_LOG = LoggerFactory.getLogger("Zydium/TerrainUploads");
-    @Unique private static final TerrainUploadBudget ZYDIUM_BUDGET = new TerrainUploadBudget(2_000_000L, 32);
     @Unique private final TerrainUploadBudget.BacklogGuard zydium$backlog =
-            new TerrainUploadBudget.BacklogGuard(250_000_000L);
+            new TerrainUploadBudget.BacklogGuard();
     @Unique private long zydium$recoveries;
+    @Unique private long zydium$raisedPasses;
     @Unique private long zydium$reportStart;
     @Unique private long zydium$completed;
     @Unique private long zydium$passes;
     @Unique private long zydium$deferred;
-    @Unique private long zydium$maxNanos;
+    @Unique private long zydium$maxBudgetedNanos;
+    @Unique private long zydium$maxRecoveryNanos;
     @Unique private boolean zydium$started;
 
     @Redirect(method = "compileSections",
@@ -44,30 +45,34 @@ abstract class LevelRendererUploadMixin {
         if (!zydium$started) {
             zydium$started = true;
             zydium$reportStart = now;
-            ZYDIUM_LOG.info("Vanilla terrain upload budget active: 2 ms or 32 jobs per pass, at least one pending job admitted.");
+            ZYDIUM_LOG.info("Adaptive vanilla terrain upload budget active: 2/4/6/8 ms tiers; 1500 ms sustained-backlog safety drain.");
         }
         zydium$passes++;
-        if (zydium$backlog.shouldRecover(now)) {
+        var tier = zydium$backlog.tier(now);
+        if (tier.requiresRecovery()) {
             // Let vanilla catch up if sustained deferral could retain too much
             // queued GPU-upload data or leave terrain visibly stale.
             dispatcher.uploadAllPendingUploads();
             zydium$backlog.observe(false, System.nanoTime());
             zydium$recoveries++;
-            zydium$maxNanos = Math.max(zydium$maxNanos, System.nanoTime() - now);
+            zydium$maxRecoveryNanos = Math.max(zydium$maxRecoveryNanos, System.nanoTime() - now);
         } else {
-            var result = ZYDIUM_BUDGET.drain(access.zydium$getUploadQueue(), System::nanoTime);
+            if (tier != TerrainUploadBudget.Tier.NORMAL) zydium$raisedPasses++;
+            var result = tier.drain(access.zydium$getUploadQueue(), System::nanoTime);
             zydium$completed += result.completed();
             if (result.hasPending()) zydium$deferred++;
             zydium$backlog.observe(result.hasPending(), System.nanoTime());
-            zydium$maxNanos = Math.max(zydium$maxNanos, result.elapsedNanos());
+            zydium$maxBudgetedNanos = Math.max(zydium$maxBudgetedNanos, result.elapsedNanos());
         }
 
         if (now - zydium$reportStart >= 10_000_000_000L) {
             ZYDIUM_LOG.info(String.format(Locale.ROOT,
-                    "terrain upload passes=%d budgeted-jobs=%d pending-after-pass=%d recovery-drains=%d max-pass=%.2fms",
-                    zydium$passes, zydium$completed, zydium$deferred, zydium$recoveries, zydium$maxNanos / 1_000_000.0));
+                    "terrain upload passes=%d budgeted-jobs=%d pending-after-pass=%d raised-passes=%d recovery-drains=%d max-budgeted-pass=%.2fms max-recovery-pass=%.2fms",
+                    zydium$passes, zydium$completed, zydium$deferred, zydium$raisedPasses,
+                    zydium$recoveries, zydium$maxBudgetedNanos / 1_000_000.0, zydium$maxRecoveryNanos / 1_000_000.0));
             zydium$reportStart = now;
-            zydium$passes = zydium$completed = zydium$deferred = zydium$recoveries = zydium$maxNanos = 0;
+            zydium$passes = zydium$completed = zydium$deferred = zydium$raisedPasses = zydium$recoveries = 0;
+            zydium$maxBudgetedNanos = zydium$maxRecoveryNanos = 0;
         }
     }
 }

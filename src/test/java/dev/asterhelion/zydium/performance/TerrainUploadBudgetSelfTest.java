@@ -22,6 +22,9 @@ public final class TerrainUploadBudgetSelfTest {
         invalidLimits();
         simulatedBurst();
         backlogRecovery();
+        tierJobBudgets();
+        gradualRecoverySimulation();
+        backlogClockWrap();
         System.out.println("TerrainUploadBudget: " + passed + " checks passed");
     }
 
@@ -128,16 +131,71 @@ public final class TerrainUploadBudgetSelfTest {
     }
 
     private static void backlogRecovery() {
-        var guard = new TerrainUploadBudget.BacklogGuard(250 * MS);
-        require(!guard.shouldRecover(1000 * MS), "no backlog");
+        var guard = new TerrainUploadBudget.BacklogGuard();
+        var normal = TerrainUploadBudget.Tier.NORMAL;
+        require(guard.tier(1000 * MS) == normal, "no backlog");
         guard.observe(true, 1000 * MS);
+        require(guard.tier(1124 * MS) == normal, "initial budget");
+        require(guard.tier(1125 * MS) == TerrainUploadBudget.Tier.ELEVATED, "125 ms tier");
         guard.observe(true, 1200 * MS);
-        require(!guard.shouldRecover(1249 * MS), "not yet recovered");
-        require(guard.shouldRecover(1250 * MS), "sustained backlog triggers recovery");
-        guard.observe(false, 1251 * MS);
-        require(!guard.shouldRecover(2000 * MS), "recovery clears pending state");
-        guard.observe(true, 2000 * MS);
-        require(!guard.shouldRecover(2100 * MS), "new backlog starts fresh");
+        require(guard.tier(1250 * MS) == TerrainUploadBudget.Tier.HIGH, "250 ms tier");
+        require(guard.tier(1500 * MS) == TerrainUploadBudget.Tier.MAXIMUM, "500 ms tier");
+        require(guard.tier(2499 * MS) == TerrainUploadBudget.Tier.MAXIMUM, "not yet recovered");
+        require(guard.tier(2500 * MS).requiresRecovery(), "1500 ms safety recovery");
+        guard.observe(false, 2501 * MS);
+        require(guard.tier(3000 * MS) == normal, "recovery clears pending state");
+        guard.observe(true, 3000 * MS);
+        require(guard.tier(3100 * MS) == normal, "new backlog starts fresh");
+        passed++;
+    }
+
+    private static void tierJobBudgets() {
+        int[] limits = {32, 64, 96, 128};
+        var tiers = TerrainUploadBudget.Tier.values();
+        for (int i = 0; i < limits.length; i++) {
+            var clock = new Clock(); Queue<Runnable> jobs = new ArrayDeque<>();
+            for (int j = 0; j < 200; j++) jobs.add(() -> {});
+            require(tiers[i].drain(jobs, clock::now).completed() == limits[i], "tier count cap");
+        }
+        try {
+            TerrainUploadBudget.Tier.RECOVERY.drain(new ArrayDeque<>(), new Clock()::now);
+            throw new AssertionError("recovery attempted budgeted drain");
+        } catch (IllegalStateException expected) { }
+        passed++;
+    }
+
+    // Synthetic arrivals: 12 jobs at 0.4 ms each every 16 ms. A 2 ms cap
+    // can't keep up; higher tiers can. No forced full drain is needed.
+    private static void gradualRecoverySimulation() {
+        var clock = new Clock(); Queue<Runnable> jobs = new ArrayDeque<>();
+        var guard = new TerrainUploadBudget.BacklogGuard();
+        int submitted = 0, completed = 0, raised = 0;
+        long max = 0;
+        for (int frame = 0; frame < 100; frame++) {
+            clock.value = frame * 16 * MS;
+            if (frame < 70) {
+                for (int i = 0; i < 12; i++) jobs.add(() -> clock.advance(400_000));
+                submitted += 12;
+            }
+            var tier = guard.tier(clock.now());
+            require(!tier.requiresRecovery(), "gradual recovery should handle this workload");
+            if (tier != TerrainUploadBudget.Tier.NORMAL) raised++;
+            var result = tier.drain(jobs, clock::now);
+            guard.observe(result.hasPending(), clock.now());
+            max = Math.max(max, result.elapsedNanos());
+            completed += result.completed();
+        }
+        require(submitted == 840 && completed == submitted && jobs.isEmpty(), "synthetic jobs all drained");
+        require(raised > 0 && max <= 8 * MS + 400_000, "raised but bounded");
+        require(guard.tier(clock.now()) == TerrainUploadBudget.Tier.NORMAL, "returns to normal");
+        passed++;
+    }
+
+    private static void backlogClockWrap() {
+        var guard = new TerrainUploadBudget.BacklogGuard();
+        long start = Long.MAX_VALUE - 100 * MS;
+        guard.observe(true, start);
+        require(guard.tier(start + 250 * MS) == TerrainUploadBudget.Tier.HIGH, "backlog wraparound");
         passed++;
     }
 

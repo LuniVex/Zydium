@@ -26,7 +26,7 @@ jobs:
       - name: Save development JAR (not a release)
         uses: actions/upload-artifact@v4
         with:
-          name: zydium-fabric-1.21.1-dev
+          name: zydium-fabric-1.21.1-adaptive-pacing-dev
           path: build/libs/zydium-0.0.1-dev.jar
           if-no-files-found: error
           retention-days: 7
