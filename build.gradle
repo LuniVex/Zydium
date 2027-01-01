@@ -64,6 +64,14 @@ tasks.register('runTerrainUploadBudgetTests', JavaExec) {
     mainClass = 'dev.asterhelion.zydium.performance.TerrainUploadBudgetSelfTest'
 }
 
+tasks.register('runChunkAdmissionTests', JavaExec) {
+    group = 'verification'
+    description = 'Run deterministic async chunk admission tests.'
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.asterhelion.zydium.performance.ChunkAdmissionPolicySelfTest'
+}
+
 tasks.named('check') {
-    dependsOn tasks.named('runMesherTests'), tasks.named('runFrameIntervalTests'), tasks.named('runTerrainUploadBudgetTests')
+    dependsOn tasks.named('runMesherTests'), tasks.named('runFrameIntervalTests'), tasks.named('runTerrainUploadBudgetTests'), tasks.named('runChunkAdmissionTests')
 }

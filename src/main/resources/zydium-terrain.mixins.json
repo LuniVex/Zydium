@@ -6,7 +6,8 @@
   "plugin": "dev.asterhelion.zydium.fabric.mixin.TerrainUploadMixinPlugin",
   "client": [
     "UploadQueueAccess",
-    "LevelRendererUploadMixin"
+    "LevelRendererUploadMixin",
+    "ChunkAdmissionMixin"
   ],
   "injectors": {
     "defaultRequire": 1

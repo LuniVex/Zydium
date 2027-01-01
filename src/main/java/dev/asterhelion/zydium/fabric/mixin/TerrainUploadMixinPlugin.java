@@ -14,22 +14,30 @@ public final class TerrainUploadMixinPlugin implements IMixinConfigPlugin {
     private static final List<String> OTHER_RENDERERS = List.of(
             "sodium", "iris", "vulkanmod", "polydium", "nvidium", "embeddium",
             "canvas", "optifabric", "indium");
-    private boolean enabled;
+    private boolean uploadEnabled;
+    private boolean admissionEnabled;
 
     @Override public void onLoad(String mixinPackage) {
-        if (!Boolean.getBoolean("zydium.terrainUploadBudget")) return;
+        boolean upload = Boolean.getBoolean("zydium.terrainUploadBudget");
+        boolean admission = Boolean.getBoolean("zydium.chunkAdmission")
+                || Boolean.getBoolean("zydium.chunkAdmission.observe");
+        if (!upload && !admission) return;
         for (String id : OTHER_RENDERERS) {
             if (FabricLoader.getInstance().isModLoaded(id)) {
                 LoggerFactory.getLogger("Zydium/TerrainUploads").info(
-                        "Vanilla upload budget disabled: renderer mod {} is present.", id);
+                        "Vanilla terrain workload experiments disabled: renderer mod {} is present.", id);
                 return;
             }
         }
-        enabled = true;
+        uploadEnabled = upload;
+        admissionEnabled = admission;
     }
 
     @Override public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        return enabled;
+        if (mixinClassName.endsWith(".UploadQueueAccess")) return uploadEnabled || admissionEnabled;
+        if (mixinClassName.endsWith(".LevelRendererUploadMixin")) return uploadEnabled;
+        if (mixinClassName.endsWith(".ChunkAdmissionMixin")) return admissionEnabled;
+        return false;
     }
 
     @Override public String getRefMapperConfig() { return null; }
