@@ -19,7 +19,7 @@ Zydium is still in development. There is **no downloadable release or working Mi
 - We are experimenting with [vanilla terrain upload pacing](docs/terrain-upload-pacing.md), disabled by default. The initial, adaptive and cooldown hooks have run in-game.
 - We are also experimenting with [producer-side chunk admission](docs/chunk-workload.md), disabled by default. An exploratory Windows run verified the hook executed without crashes or emergency drains. Visual correctness and comparative performance still need testing.
 
-We are now testing individual upload-iteration timing and opt-in predictive yielding. None of these tests demonstrate a Zydium FPS improvement yet.
+Individual upload-iteration timing and opt-in predictive yielding ran in-game. We are adding [terrain phase timing](docs/terrain-phases.md) to investigate remaining stalls. None of these tests demonstrate a Zydium FPS improvement yet.
 
 ## Trying the development build
 
